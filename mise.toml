@@ -1,0 +1,129 @@
+# mise tasks for kjaymiller.com static site generator
+# Built with render-engine and PostgreSQL
+# Usage: mise tasks            # list tasks
+#        mise run <task>       # run a task
+
+[tools]
+python = "3.14"
+uv = "latest"
+
+# Default target - show help
+[tasks.default]
+description = "Show available tasks"
+run = "mise tasks --list"
+
+# Install dependencies using uv
+[tasks.install]
+description = "Install dependencies using uv"
+run = "uv sync"
+
+[tasks.upgrade]
+description = "Upgrade dependencies"
+run = "uv sync --upgrade --prerelease=allow"
+
+# Build the static site
+[tasks.build]
+description = "Build the static site"
+run = """
+if [ -f .env ]; then
+    set -a
+    . ./.env
+    set +a
+fi
+uv run --no-dev --prerelease=allow render-engine build
+"""
+
+# Start the local dev Postgres server (fake database on localhost:5432)
+[tasks.db-start]
+description = "Start local dev Postgres server"
+run = """
+PGDATA=$HOME/.local/share/kjaymiller-dev-pg
+mkdir -p $PGDATA
+if [ ! -f $PGDATA/PG_VERSION ]; then
+    initdb -D $PGDATA --auth=trust --encoding=UTF8
+fi
+pg_ctl -D $PGDATA -l $PGDATA/postgres.log -o "-p 5432 -k $PGDATA" start
+psql postgres://localhost:5432/postgres -tc "SELECT 1 FROM pg_database WHERE datname = 'kjaymiller_dev'" | grep -q 1 || createdb kjaymiller_dev
+echo "dev db ready: postgres://localhost:5432/kjaymiller_dev"
+"""
+
+# Stop the local dev Postgres server
+[tasks.db-stop]
+description = "Stop local dev Postgres server"
+run = "pg_ctl -D $HOME/.local/share/kjaymiller-dev-pg stop"
+
+# (Re)load schema + fake seed data into the local dev database
+[tasks.db-seed]
+description = "Load schema + seed data into dev database"
+run = """
+psql "postgres://localhost:5432/kjaymiller_dev" -v ON_ERROR_STOP=1 <<'SQL'
+CREATE FUNCTION IF NOT EXISTS public.unaccent(value text) RETURNS text LANGUAGE sql IMMUTABLE STRICT AS
+$$ SELECT translate(value, 'áàâäãéèêëíìîïóòôõöúùûüçñÁÀÂÄÃÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ', 'aaaaaeeeeiiiiooooouuuucnAAAAAEEEEIIIIOOOOOUUUUCN') $$;
+SQL
+sed -E '/OWNER TO /d; /CREATE EXTENSION/d; /COMMENT ON EXTENSION/d' schema.sql | psql "postgres://localhost:5432/kjaymiller_dev" -v ON_ERROR_STOP=1 -f -
+psql "postgres://localhost:5432/kjaymiller_dev" -v ON_ERROR_STOP=1 -f seed_dev.sql
+echo "seeded kjaymiller_dev"
+"""
+
+# Start development server with live reload (finds first open port ≥ 8000)
+[tasks.serve]
+description = "Start dev server with live reload"
+run = """
+if [ -f .env ]; then
+    set -a
+    . ./.env
+    set +a
+fi
+port=8000
+while lsof -iTCP:$port -sTCP:LISTEN -Pn >/dev/null 2>&1; do
+    port=$((port + 1))
+done
+echo "serving on http://localhost:$port"
+uv run --no-dev --prerelease=allow render-engine serve --port $port
+"""
+
+# Create a new blog entry: mise run new-entry <collection>
+[tasks.new-entry]
+description = "Create a new blog entry"
+run = "uv run --no-dev --prerelease=allow render-engine new-entry {{arg(name='collection')}}"
+
+[tasks.tui]
+description = "Run render-engine TUI"
+run = "uv run --no-dev --prerelease=allow render-engine-tui"
+
+[tasks.publish]
+description = "Trigger Publish workflow"
+run = "gh workflow run Publish"
+
+# generate read and insert queries
+[tasks.gen-queries]
+description = "Generate read and insert queries"
+run = "uv run --no-dev --prerelease=allow render-engine-pg schema.sql"
+
+# Build the database schema (PostgreSQL)
+[tasks.build-schema]
+description = "Build the PostgreSQL schema"
+run = "psql $CONNECTION_STRING -f schema.sql"
+
+# Populate database from markdown files: mise run populate-db <blog> <content>
+[tasks.populate-db]
+description = "Populate database from markdown files"
+run = "uv run python populate_db.py {{arg(name='blog')}} {{arg(name='content')}} --ignore-pk"
+
+# Truncate blog tables (blog, tags, blog_tags)
+[tasks.truncate-blog]
+description = "Truncate blog tables"
+run = "psql $CONNECTION_STRING -c 'TRUNCATE TABLE blog_tags, blog, tags CASCADE;'"
+
+# Run pre-commit checks
+[tasks.pre-commit]
+description = "Run pre-commit checks"
+run = "uv run pre-commit run --all-files"
+
+# Clean build artifacts
+[tasks.clean]
+description = "Clean build artifacts"
+run = """
+rm -rf output/
+rm -rf build/
+"""

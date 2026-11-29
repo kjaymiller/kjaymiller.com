@@ -20,6 +20,14 @@ Occasionally I will publish things on an account that is meant to be an aggregat
 
 If our company is doing a blog series on YouTube, Social Media, or a Blog channel or network, I may publish from a personal account and have it linked to that aggregation, but this is my personal decision to do so.
 
+### Notes are findings in development that I want to collect and share
+
+[Notes](/notes/) are often created with the assistance of AI, but they are reviewed and edited by me before publishing.
+
+### My blog is written by hand, though AI may assist in planning or outlining
+
+For personal reflection, the blog is still written by hand. AI may have been used in the planning or outline development, but the words themselves are mine.
+
 ### Disclosures establish trust and I am happy to provide them
 
 At the time of writing this, I'm working to implement a way to clearly disclose when I'm writing about things that I'm doing for work.
