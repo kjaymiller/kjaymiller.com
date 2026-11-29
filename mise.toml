@@ -82,18 +82,9 @@ echo "serving on http://localhost:$port"
 uv run --no-dev --prerelease=allow render-engine serve --port $port
 """
 
-# Create a new blog entry: mise run new-entry <collection>
-[tasks.new-entry]
-description = "Create a new blog entry"
-run = "uv run --no-dev --prerelease=allow render-engine new-entry {{arg(name='collection')}}"
-
-[tasks.tui]
-description = "Run render-engine TUI"
-run = "uv run --no-dev --prerelease=allow render-engine-tui"
-
 [tasks.publish]
 description = "Trigger Publish workflow"
-run = "gh workflow run Publish"
+run = "uvx swiss-army-upload sync output tea://kjaymiller.com"
 
 # generate read and insert queries
 [tasks.gen-queries]
