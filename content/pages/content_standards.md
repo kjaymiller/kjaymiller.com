@@ -22,7 +22,7 @@ If our company is doing a blog series on YouTube, Social Media, or a Blog channe
 
 ### Notes are findings in development that I want to collect and share
 
-[Notes](/notes/) are often created with the assistance of AI, but they are reviewed and edited by me before publishing.
+[Notes](/blog/blog1.html) are often created with the assistance of AI, but they are reviewed and edited by me before publishing. They now live in the blog with the `notes` tag.
 
 ### My blog is written by hand, though AI may assist in planning or outlining
 

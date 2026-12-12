@@ -4,14 +4,12 @@
 
 BEGIN;
 
-TRUNCATE blog_tags, notes_tags, microblog_tags, blog, notes, microblog, tags, conferences RESTART IDENTITY CASCADE;
+TRUNCATE blog_tags, microblog_tags, blog, microblog, tags, conferences RESTART IDENTITY CASCADE;
 
 -- Columns present in production but missing from the schema.sql dump
 ALTER TABLE blog     ADD COLUMN IF NOT EXISTS draft boolean NOT NULL DEFAULT false;
-ALTER TABLE notes    ADD COLUMN IF NOT EXISTS draft boolean NOT NULL DEFAULT false;
 ALTER TABLE microblog ADD COLUMN IF NOT EXISTS draft boolean NOT NULL DEFAULT false;
 ALTER TABLE blog     ADD COLUMN IF NOT EXISTS mastodon_url varchar(500), ADD COLUMN IF NOT EXISTS bluesky_url varchar(500), ADD COLUMN IF NOT EXISTS webmentions_count integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS webmentions_types jsonb;
-ALTER TABLE notes    ADD COLUMN IF NOT EXISTS mastodon_url varchar(500), ADD COLUMN IF NOT EXISTS bluesky_url varchar(500), ADD COLUMN IF NOT EXISTS webmentions_count integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS webmentions_types jsonb;
 ALTER TABLE microblog ADD COLUMN IF NOT EXISTS mastodon_url varchar(500), ADD COLUMN IF NOT EXISTS bluesky_url varchar(500), ADD COLUMN IF NOT EXISTS webmentions_count integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS webmentions_types jsonb;
 
 INSERT INTO tags (name) VALUES
@@ -62,26 +60,6 @@ INSERT INTO blog (slug, title, content, description, external_link, image_url, d
   );
 
 INSERT INTO blog_tags (blog_id, tag_id) VALUES (1, 1), (1, 4), (2, 2), (2, 3);
-
-INSERT INTO notes (slug, title, content, description, date, draft) VALUES
-  (
-    'notes-to-self-2025',
-    'Notes to Self, Vol. 3',
-    E'Write the docs first.\n\nThen write the code.\n\nThen delete the docs and rewrite them.',
-    'Shortform writing, straight from the database.',
-    '2025-11-10 17:45:00',
-    false
-  ),
-  (
-    'local-dev-setup',
-    'My Local Dev Setup',
-    'Postgres on localhost, uv for dependencies, just for task running. That''s the whole stack.',
-    'How the sausage gets made locally.',
-    '2025-09-28 10:15:00',
-    false
-  );
-
-INSERT INTO notes_tags (notes_id, tag_id) VALUES (1, 6), (2, 3), (2, 5);
 
 INSERT INTO microblog (slug, content, external_link, date, draft, webmentions_count, webmentions_types) VALUES
   ('mb-first', 'First post from the **fake** microblog table!', NULL, '2025-11-18 14:00:00', false, 1, '{"like": 1}'::jsonb),

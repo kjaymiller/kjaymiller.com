@@ -2,6 +2,8 @@ import tempfile
 import os
 import json
 
+from itertools import batched
+
 from render_engine_pg import (
     get_db_connection,
     PGPageParser,
@@ -11,9 +13,11 @@ from render_engine_pg import (
 
 from render_engine import (
     Page,
+    RedirectPage,
     Site,
     Collection,
 )
+from render_engine.archive import Archive
 from render_engine.blog import Blog as _Blog
 from render_engine_microblog import MicroBlog
 from render_engine_markdown import MarkdownPageParser
@@ -25,6 +29,7 @@ from render_engine_json import JSONPageParser
 from re_plugin_pack import DateNormalizer, NextPrevPlugin
 
 import markdown2
+from slugify import slugify
 from render_engine.engine import engine as _jinja_engine
 
 
@@ -77,8 +82,9 @@ conn = get_db_connection(os.getenv("CONNECTION_STRING"))
 
 def _post_url(_type: str, slug: str) -> str:
     """Return the URL for a timeline entry based on its collection type."""
+    slug = slugify(slug)
     if _type in ("blog", "microblog"):
-        return f"/{slug}.html"
+        return f"/{_type}/{slug}"
     return f"/{_type}/{slug}.html"
 
 
@@ -109,26 +115,6 @@ class GuestAppearances(Page):
 
 
 @app.collection
-class Notes(_Blog):
-    routes = ["notes"]
-    title = "Notes to Self"
-    template = "blog.html"
-    Parser = MarkdownPageParser
-    ContentManager = PostgresContentManager
-    content_path = tempfile.gettempdir()
-    content_manager_extras = {"connection": conn}
-    archive_template = "notes_archive.html"
-    has_archive = True
-    items_per_page = 20
-    parser_extras = {"markdown_extras": markdown_extras}
-    plugins = [(NextPrevPlugin, {"reversed": True})]
-
-    @staticmethod
-    def _metadata_attrs() -> dict[str, str]:
-        return {"connection": conn}
-
-
-@app.collection
 class Pages(Collection):
     Parser = MarkdownPageParser
     parser_extras = {"markdown_extras": markdown_extras}
@@ -136,12 +122,41 @@ class Pages(Collection):
     template = "page.html"
 
 
+class BlogArchive(Archive):
+    """Archive pages with clean /blog/<page>/ URLs."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.archive_index:
+            self._path_name = f"{self._slug}/index.html"
+
+    def _clean_url(self) -> str:
+        if self.archive_index:
+            return f"/blog/{self._slug}/"
+        return "/blog/"
+
+    def url_for(self) -> str:
+        return self._clean_url()
+
+    def render(self, theme_manager):
+        if self.archive_index:
+            redirect = RedirectPage(
+                redirect_url=self._clean_url(),
+                path_name=f"{self._slug}.html",
+            )
+            redirect.routes = self.routes
+            redirect.site = self.site
+            redirect.render(theme_manager)
+        return super().render(theme_manager)
+
+
 @app.collection
 class Blog(_Blog):
-    routes = ["./"]
+    ContentManager = PostgresContentManager
+    routes = ["blog"]
+    slug_only_url = True
     template = "blog.html"
     Parser = MarkdownPageParser
-    ContentManager = PostgresContentManager
     content_path = tempfile.gettempdir()
     content_manager_extras = {"connection": conn}
     archive_template = "blog_list.html"
@@ -156,17 +171,43 @@ class Blog(_Blog):
             "connection": conn,
         }
 
+    @property
+    def archives(self):
+        sorted_pages = list(self.sorted_pages)
+        items_per_page = getattr(self, "items_per_page", len(sorted_pages))
+        archives = [sorted_pages]
+
+        if items_per_page != len(sorted_pages):
+            paginated_archives = list(batched(sorted_pages, items_per_page))
+            archives.extend(paginated_archives)
+            self.template_vars["num_of_pages"] = len(paginated_archives)
+        else:
+            self.template_vars["num_of_pages"] = 1
+
+        for index, pages in enumerate(archives):
+            yield BlogArchive(
+                pages=pages,
+                template=getattr(self, "archive_template", None),
+                template_vars=self.template_vars,
+                title=self._title,
+                routes=self.routes,
+                archive_index=index,
+                plugin_manager=getattr(self, "plugin_manager", None),
+                is_index=not index,
+            )
+
 
 @app.collection
 class MicroBlog(MicroBlog):
     Parser = MarkdownPageParser
-    ContentManager = PostgresContentManager
     template_vars = {"microblog_entry": "custom_microblog_post.html"}
     content_path = tempfile.gettempdir()
     content_manager_extras = {"connection": conn}
     template = "microblog_post.html"
     archive_template = "microblog_archive.html"
-    routes = ["./"]
+    ContentManager = PostgresContentManager
+    routes = ["microblog"]
+    slug_only_url = True
     parser_extras = {"markdown_extras": markdown_extras}
     items_per_page = 10000
     skip_site_map = True
@@ -184,17 +225,12 @@ class AllPosts(AggregateFeed):
 
 
 def _fetch_latest_posts(limit=15):
-    """Pull recent posts from blog, notes, microblog tables, merged by date desc."""
+    """Pull recent posts from blog and microblog tables, merged by date desc."""
     query = """
     (SELECT 'blog' AS _type, id, slug, title, content, description,
             external_link, image_url, date,
             mastodon_url, bluesky_url, webmentions_count
        FROM blog WHERE draft = FALSE ORDER BY date DESC LIMIT %s)
-    UNION ALL
-    (SELECT 'notes' AS _type, id, slug, title, content, description,
-            external_link, image_url, date,
-            NULL AS mastodon_url, NULL AS bluesky_url, NULL AS webmentions_count
-       FROM notes WHERE draft = FALSE ORDER BY date DESC LIMIT %s)
     UNION ALL
     (SELECT 'microblog' AS _type, id, slug, NULL AS title, content, NULL AS description,
             external_link, image_url, date,
@@ -204,7 +240,7 @@ def _fetch_latest_posts(limit=15):
     LIMIT %s;
     """
     with conn.cursor() as cur:
-        cur.execute(query, (limit, limit, limit, limit))
+        cur.execute(query, (limit, limit, limit))
         cols = [d[0] for d in cur.description]
         return [dict(zip(cols, row)) for row in cur.fetchall()]
 

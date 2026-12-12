@@ -6,15 +6,11 @@
     },
     {
       "text": "Blog",
-      "url": "/blog1.html"
+      "url": "/blog/blog1/"
     },
     {
       "text": "MicroBlog",
-      "url": "/microblog.html"
-    },
-    {
-      "text": "Notes to Self",
-      "url": "/notes/"
+      "url": "/microblog/microblog.html"
     },
     {
       "text": "Talks",

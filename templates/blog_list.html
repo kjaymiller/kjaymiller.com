@@ -55,7 +55,7 @@
 {% if archive_index and num_of_pages > 1 %}
 <nav class="pagination" aria-label="Blog pagination">
   {% if archive_index > 1 %}
-    <a class="pg-btn" href="/blog{{ archive_index - 1 }}.html">← Newer</a>
+    <a class="pg-btn" href="/blog/blog{{ archive_index - 1 }}/">← Newer</a>
   {% else %}
     <span class="pg-btn" aria-disabled="true">← Newer</span>
   {% endif %}
@@ -63,7 +63,7 @@
   <span class="pg-info">Page {{ archive_index }} of {{ num_of_pages }}</span>
 
   {% if archive_index < num_of_pages %}
-    <a class="pg-btn" href="/blog{{ archive_index + 1 }}.html">Older →</a>
+    <a class="pg-btn" href="/blog/blog{{ archive_index + 1 }}/">Older →</a>
   {% else %}
     <span class="pg-btn" aria-disabled="true">Older →</span>
   {% endif %}

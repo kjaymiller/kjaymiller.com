@@ -83,7 +83,8 @@ uv run --no-dev --prerelease=allow render-engine serve --port $port
 """
 
 [tasks.publish]
-description = "Trigger Publish workflow"
+description = "Build and publish the site"
+depends = ["build"]
 run = "uvx swiss-army-upload sync output tea://kjaymiller.com"
 
 # generate read and insert queries

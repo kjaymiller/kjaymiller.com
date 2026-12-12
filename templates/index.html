@@ -2,13 +2,13 @@
 {% from '_icons.html' import icon_mastodon, icon_bluesky, icon_chat %}
 {% from '_embeds.html' import external_link_or_embed with context %}
 {% block content %}
-<header class="page-head" data-kicker="Latest · Blog · Notes · Microblog">
+<header class="page-head" data-kicker="Latest · Blog · Microblog">
   <h1><em>Timeline</em></h1>
   {% block page_head_actions %}{% endblock %}
 </header>
 
 {% set posts = latest_posts or [] %}
-{% set types = ['blog', 'notes', 'microblog'] %}
+{% set types = ['blog', 'microblog'] %}
 
 <div x-data="timeline()" class="timeline">
   <div class="tl-filters" role="tablist">
@@ -111,17 +111,12 @@
   </ol>
 
   <nav class="tl-sections" aria-label="Browse sections">
-    <a class="tl-section tl-section-blog" href="/blog1.html">
+    <a class="tl-section tl-section-blog" href="/blog/blog1/">
       <span class="tl-section-kicker">Section</span>
       <span class="tl-section-title">Blog</span>
       <span class="tl-section-cue">All posts →</span>
     </a>
-    <a class="tl-section tl-section-notes" href="/notes/notes-to-self.html">
-      <span class="tl-section-kicker">Section</span>
-      <span class="tl-section-title">Notes to Self</span>
-      <span class="tl-section-cue">All notes →</span>
-    </a>
-    <a class="tl-section tl-section-microblog" href="/microblog.html">
+    <a class="tl-section tl-section-microblog" href="/microblog/microblog.html">
       <span class="tl-section-kicker">Section</span>
       <span class="tl-section-title">Microblog</span>
       <span class="tl-section-cue">All posts →</span>
