@@ -32,7 +32,14 @@ def _md_filter(text):
     if not text:
         return ""
     return markdown2.markdown(
-        text, extras=["fenced-code-blocks", "tables", "footnotes", "mermaid", "link-shortrefs"]
+        text,
+        extras=[
+            "fenced-code-blocks",
+            "tables",
+            "footnotes",
+            "mermaid",
+            "link-shortrefs",
+        ],
     )
 
 
@@ -66,6 +73,16 @@ markdown_extras = [
 
 # Initialize database connection early for collections
 conn = get_db_connection(os.getenv("CONNECTION_STRING"))
+
+
+def _post_url(_type: str, slug: str) -> str:
+    """Return the URL for a timeline entry based on its collection type."""
+    if _type in ("blog", "microblog"):
+        return f"/{slug}.html"
+    return f"/{_type}/{slug}.html"
+
+
+_jinja_engine.globals["post_url"] = _post_url
 
 
 @app.page
@@ -121,7 +138,7 @@ class Pages(Collection):
 
 @app.collection
 class Blog(_Blog):
-    routes = ["blog"]
+    routes = ["./"]
     template = "blog.html"
     Parser = MarkdownPageParser
     ContentManager = PostgresContentManager
@@ -149,7 +166,7 @@ class MicroBlog(MicroBlog):
     content_manager_extras = {"connection": conn}
     template = "microblog_post.html"
     archive_template = "microblog_archive.html"
-    routes = ["microblog"]
+    routes = ["./"]
     parser_extras = {"markdown_extras": markdown_extras}
     items_per_page = 10000
     skip_site_map = True

@@ -50,7 +50,7 @@
         <article class="tl-card">
           <header class="tl-card-head">
             <h3 class="tl-title">
-              <a href="/{{ r._type }}/{{ r.slug }}.html">
+              <a href="{{ post_url(r._type, r.slug) }}">
                 {% if r.title %}{{ r.title }}
                 {% elif r.content %}{{ r.content | striptags | truncate(80) }}
                 {% else %}(untitled){% endif %}
@@ -90,7 +90,7 @@
           {% endif %}
 
           {% if r.image_url %}
-            <a class="tl-img" href="/{{ r._type }}/{{ r.slug }}.html">
+            <a class="tl-img" href="{{ post_url(r._type, r.slug) }}">
               <img src="{{ r.image_url }}" alt="" loading="lazy">
             </a>
           {% endif %}
@@ -101,7 +101,7 @@
 
           <footer class="tl-foot">
             <span>#{{ r.id }}{% if r.slug %} · {{ r.slug }}{% endif %}</span>
-            <a href="/{{ r._type }}/{{ r.slug }}.html">Read →</a>
+            <a href="{{ post_url(r._type, r.slug) }}">Read →</a>
           </footer>
         </article>
       </li>
@@ -111,7 +111,7 @@
   </ol>
 
   <nav class="tl-sections" aria-label="Browse sections">
-    <a class="tl-section tl-section-blog" href="/blog/blog1.html">
+    <a class="tl-section tl-section-blog" href="/blog1.html">
       <span class="tl-section-kicker">Section</span>
       <span class="tl-section-title">Blog</span>
       <span class="tl-section-cue">All posts →</span>
@@ -121,7 +121,7 @@
       <span class="tl-section-title">Notes to Self</span>
       <span class="tl-section-cue">All notes →</span>
     </a>
-    <a class="tl-section tl-section-microblog" href="/microblog/microblog.html">
+    <a class="tl-section tl-section-microblog" href="/microblog.html">
       <span class="tl-section-kicker">Section</span>
       <span class="tl-section-title">Microblog</span>
       <span class="tl-section-cue">All posts →</span>
