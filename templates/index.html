@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% from '_icons.html' import icon_mastodon, icon_bluesky, icon_chat %}
+{% from '_embeds.html' import external_link_or_embed with context %}
 {% block content %}
 <header class="page-head" data-kicker="Latest · Blog · Notes · Microblog">
   <h1><em>Timeline</em></h1>
@@ -95,9 +96,7 @@
           {% endif %}
 
           {% if r.external_link %}
-            <a class="tl-link" href="{{ r.external_link }}" target="_blank" rel="noopener">
-              ↗ {{ r.external_link }}
-            </a>
+            {{ external_link_or_embed(r.external_link) }}
           {% endif %}
 
           <footer class="tl-foot">

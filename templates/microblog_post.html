@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from '_icons.html' import icon_mastodon, icon_bluesky %}
+{% from '_embeds.html' import external_link_or_embed with context %}
 {% block title %} {{content | striptags | truncate(15, False) }} | {{SITE_TITLE}} {% endblock %}
 {% block content %}
 <article class="microblog-single prose h-entry">
@@ -14,7 +15,9 @@
     {% endif %}
 
     {% if external_link %}
-    <p><a class="tl-link" href="{{ external_link }}" target="_blank" rel="noopener">↗ {{ external_link }}</a></p>
+    <div class="post-external-link">
+      {{ external_link_or_embed(external_link) }}
+    </div>
     {% endif %}
 
     <p class="post-meta">
