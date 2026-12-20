@@ -1,6 +1,8 @@
 import tempfile
 import os
 import json
+import re
+from html import escape
 
 from itertools import batched
 
@@ -75,6 +77,28 @@ markdown_extras = [
     "mermaid",
     "tables",
 ]
+
+
+def _md_excerpt(text, limit=300):
+    """Render a short excerpt, preserving inline links from the first paragraph."""
+    if not text:
+        return ""
+    rendered = markdown2.markdown(text, extras=markdown_extras)
+    match = re.search(r"<p>(.*?)</p>", rendered, re.S)
+    if match:
+        fragment = match.group(1)
+        if len(re.sub(r"<[^>]+>", "", fragment)) <= limit:
+            return fragment
+        text = re.sub(r"<[^>]+>", "", fragment)
+    else:
+        text = re.sub(r"<[^>]+>", "", rendered)
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0] + "…"
+    return escape(text)
+
+
+_jinja_engine.filters["md_excerpt"] = _md_excerpt
 
 # Initialize database connection early for collections
 conn = get_db_connection(os.getenv("CONNECTION_STRING"))

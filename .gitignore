@@ -1,5 +1,6 @@
 .local-venv
 output
+content/
 .envrc
 .direnv
 

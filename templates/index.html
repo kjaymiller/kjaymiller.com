@@ -86,7 +86,7 @@
           {% elif r.description %}
             <p class="tl-desc">{{ r.description }}</p>
           {% elif r.content %}
-            <p class="tl-desc">{{ r.content | striptags | truncate(200) }}</p>
+            <p class="tl-desc">{{ r.content | md_excerpt | safe }}</p>
           {% endif %}
 
           {% if r.image_url %}
