@@ -1,7 +1,7 @@
-import tempfile
 import os
 import json
 import re
+from datetime import datetime
 from html import escape
 
 from itertools import batched
@@ -9,7 +9,6 @@ from itertools import batched
 from render_engine_pg import (
     get_db_connection,
     PGPageParser,
-    PostgresContentManager,
     PostgresQuery,
 )
 
@@ -146,6 +145,41 @@ class Pages(Collection):
     template = "page.html"
 
 
+class SlugOnlyPage(Page):
+    """Render a collection entry at ``<route>/<slug>/`` with a .html redirect."""
+
+    def _clean_url(self) -> str:
+        route = str(self.routes[0] if self.routes else "./").strip("/")
+        if route in ("", "."):
+            return f"/{self._slug}/"
+        return f"/{route}/{self._slug}/"
+
+    def url_for(self) -> str:
+        return self._clean_url()
+
+    def render(self, theme_manager):
+        if not getattr(self, "_slug_only_applied", False):
+            redirect = RedirectPage(
+                redirect_url=self._clean_url(),
+                path_name=self.path_name,
+            )
+            redirect.routes = self.routes
+            redirect.site = self.site
+            redirect.render(theme_manager)
+            self._path_name = f"{self._slug}/index.html"
+            self._slug_only_applied = True
+        return super().render(theme_manager)
+
+
+class PublishedOnly:
+    """Exclude drafts from file-backed collections."""
+
+    def __iter__(self):
+        for page in super().__iter__():
+            if not getattr(page, "draft", False):
+                yield page
+
+
 class BlogArchive(Archive):
     """Archive pages with clean /blog/<page>/ URLs."""
 
@@ -175,25 +209,17 @@ class BlogArchive(Archive):
 
 
 @app.collection
-class Blog(_Blog):
-    ContentManager = PostgresContentManager
+class Blog(PublishedOnly, _Blog):
     routes = ["blog"]
-    slug_only_url = True
     template = "blog.html"
+    content_type = SlugOnlyPage
     Parser = MarkdownPageParser
-    content_path = tempfile.gettempdir()
-    content_manager_extras = {"connection": conn}
+    content_path = "content"
     archive_template = "blog_list.html"
     has_archive = True
     items_per_page = 20
     parser_extras = {"markdown_extras": markdown_extras}
     plugins = [(NextPrevPlugin, {"reversed": True})]
-
-    @staticmethod
-    def _metadata_attrs() -> dict[str, str]:
-        return {
-            "connection": conn,
-        }
 
     @property
     def archives(self):
@@ -222,25 +248,17 @@ class Blog(_Blog):
 
 
 @app.collection
-class MicroBlog(MicroBlog):
+class MicroBlog(PublishedOnly, MicroBlog):
     Parser = MarkdownPageParser
+    content_type = SlugOnlyPage
     template_vars = {"microblog_entry": "custom_microblog_post.html"}
-    content_path = tempfile.gettempdir()
-    content_manager_extras = {"connection": conn}
+    content_path = "content/microblog"
     template = "microblog_post.html"
     archive_template = "microblog_archive.html"
-    ContentManager = PostgresContentManager
     routes = ["microblog"]
-    slug_only_url = True
     parser_extras = {"markdown_extras": markdown_extras}
     items_per_page = 10000
     skip_site_map = True
-
-    @staticmethod
-    def _metadata_attrs() -> dict[str, str]:
-        return {
-            "connection": conn,
-        }
 
 
 @app.page
@@ -249,24 +267,38 @@ class AllPosts(AggregateFeed):
 
 
 def _fetch_latest_posts(limit=15):
-    """Pull recent posts from blog and microblog tables, merged by date desc."""
-    query = """
-    (SELECT 'blog' AS _type, id, slug, title, content, description,
-            external_link, image_url, date,
-            mastodon_url, bluesky_url, webmentions_count
-       FROM blog WHERE draft = FALSE ORDER BY date DESC LIMIT %s)
-    UNION ALL
-    (SELECT 'microblog' AS _type, id, slug, NULL AS title, content, NULL AS description,
-            external_link, image_url, date,
-            mastodon_url, bluesky_url, webmentions_count
-       FROM microblog WHERE draft = FALSE ORDER BY date DESC LIMIT %s)
-    ORDER BY date DESC
-    LIMIT %s;
-    """
-    with conn.cursor() as cur:
-        cur.execute(query, (limit, limit, limit))
-        cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, row)) for row in cur.fetchall()]
+    """Merge the file-backed blog and microblog collections by date desc."""
+    posts = []
+    for type_name, collection in (("blog", Blog), ("microblog", MicroBlog)):
+        for page in collection.sorted_pages:
+            posts.append(
+                {
+                    "_type": type_name,
+                    "id": page._slug,
+                    "slug": page._slug,
+                    "title": getattr(page, "title", None),
+                    "content": page.content,
+                    "description": getattr(page, "description", None),
+                    "external_link": getattr(page, "external_link", None),
+                    "image_url": getattr(page, "image_url", None),
+                    "date": getattr(page, "date", None),
+                    "mastodon_url": getattr(page, "mastodon_url", None),
+                    "bluesky_url": getattr(page, "bluesky_url", None),
+                    "webmentions_count": getattr(page, "webmentions_count", 0),
+                }
+            )
+
+    def _sort_key(post):
+        value = post["date"]
+        if isinstance(value, str):
+            try:
+                value = datetime.fromisoformat(value)
+            except ValueError:
+                value = None
+        return (value is not None, value or datetime.min)
+
+    posts.sort(key=_sort_key, reverse=True)
+    return posts[:limit]
 
 
 @app.page
